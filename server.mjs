@@ -20,12 +20,12 @@ const attempts=new Map();
 http.createServer(async(req,res)=>{try{
 const url=new URL(req.url,'http://localhost');
 if(url.pathname==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
-if(url.pathname==='/api/admin'||url.pathname==='/api/gifts'||url.pathname==='/api/guestbook'){
+if(url.pathname==='/api/admin'||url.pathname==='/api/reminder-preference'||url.pathname==='/api/gifts'||url.pathname==='/api/guestbook'){
 const key=req.socket.remoteAddress,now=Date.now(),entry=attempts.get(key)||{count:0,until:now+60000};if(entry.until<now){entry.count=0;entry.until=now+60000;}entry.count++;attempts.set(key,entry);if(entry.count>30){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'Please wait a minute before trying again.'}));}
 }
 let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>105*1024*1024){res.writeHead(413);return res.end('Upload is too large');}chunks.push(chunk);}
 const request=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined});
-const response=await app.fetch(request,{BUCKET:bucket,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD,EMAIL_NOTIFY:r=>notifyDecision(r),EMAIL_STATUS:messagingStatus(),WITH_RSVP_LOCK:withDecisionLock});
+const response=await app.fetch(request,{BUCKET:bucket,ADMIN_PASSWORD:process.env.ADMIN_PASSWORD,EMAIL_NOTIFY:r=>notifyDecision(r),EMAIL_REMIND:r=>notifyDecision(r,{reminder:true}),EMAIL_STATUS:messagingStatus(),WITH_RSVP_LOCK:withDecisionLock});
 res.writeHead(response.status,{...Object.fromEntries(response.headers),'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY'});
 if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
 }catch(e){console.error('Request failed:',e.message);if(!res.headersSent)res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Unable to complete the request. Please try again.'}));}
