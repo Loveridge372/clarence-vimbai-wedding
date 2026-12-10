@@ -278,6 +278,7 @@ async function dashboard(){
   if(previousAdminRoute!==route)dashboardSearch='';
   previousAdminRoute=route;
   let body, settingsData;
+  const reminderControls='<div class="notice"><button onclick="sendWeddingReminders(this)">Send wedding reminders</button><p role="status" id="reminder-result">Only approved guests who opted in to reminders are eligible.</p></div>';
   switch(route){
     case 'admin/pending':
     case 'admin/reviewed': {
@@ -285,14 +286,14 @@ async function dashboard(){
       const pending=route==='admin/pending';
       const responses=rows.filter(r=>pending?r.status==='pending':r.status!=='pending');
       if(!pending)responses.sort(compareGuestNames);
-      body=searchDashboard()+'<p class="muted">'+(messaging.enabled?'Guests who opted in receive an email when their RSVP is approved or declined.':'Email sending is disabled. RSVP changes still save.')+'</p>'+
+      body=searchDashboard()+(pending?'':reminderControls)+'<p class="muted">'+(messaging.enabled?'Guests who opted in receive an email when their RSVP is approved or declined.':'Email sending is disabled. RSVP changes still save.')+'</p>'+
         rsvpTable(responses,pending?'No RSVPs are awaiting approval.':'No reviewed RSVPs yet.');
       break;
     }
     case 'admin/attending': {
       const attending=(await api('admin?include=reminder-status')).filter(r=>r.status==='approved').sort(compareGuestNames);
       const totalGuests=attending.reduce((sum,r)=>sum+Number(r.guests),0);
-      body=searchDashboard()+'<div class="notice"><button onclick="sendWeddingReminders(this)">Send wedding reminders</button><p role="status" id="reminder-result">Only approved guests who opted in to reminders are eligible.</p></div><button class="export-btn" onclick="downloadCsv(\'guests\')">Download guest list CSV ↓</button><p><strong>Total guests attending</strong> · '+totalGuests+'</p><div class="table-wrap"><table><thead><tr><th scope="col">No.</th><th>Guest names</th><th>Number attending</th><th>RSVP submitted by</th><th scope="col">Reminder status</th></tr></thead><tbody>'+attending.map((r,index)=>'<tr data-admin-search><td aria-label="Row '+(index+1)+'">'+(index+1)+'</td><td style="white-space:pre-wrap">'+esc(r.guestNames||r.name)+'</td><td>'+esc(r.guests)+'</td><td>'+esc(r.name)+'</td><td data-reminder-id="'+esc(r.id)+'">'+esc(r.reminderStatus)+'</td></tr>').join('')+(attending.length?'':'<tr><td colspan="5">No approved guests yet. Approve RSVPs from the Pending RSVPs tab to add guests here.</td></tr>')+'</tbody></table></div><p class="muted">Mail server acceptance applies to the RSVP email address. Inbox delivery is unverified.</p>';
+      body=searchDashboard()+reminderControls+'<button class="export-btn" onclick="downloadCsv(\'guests\')">Download guest list CSV ↓</button><p><strong>Total guests attending</strong> · '+totalGuests+'</p><div class="table-wrap"><table><thead><tr><th scope="col">No.</th><th>Guest names</th><th>Number attending</th><th>RSVP submitted by</th><th scope="col">Reminder status</th></tr></thead><tbody>'+attending.map((r,index)=>'<tr data-admin-search><td aria-label="Row '+(index+1)+'">'+(index+1)+'</td><td style="white-space:pre-wrap">'+esc(r.guestNames||r.name)+'</td><td>'+esc(r.guests)+'</td><td>'+esc(r.name)+'</td><td data-reminder-id="'+esc(r.id)+'">'+esc(r.reminderStatus)+'</td></tr>').join('')+(attending.length?'':'<tr><td colspan="5">No approved guests yet. Approve RSVPs from the Pending RSVPs tab to add guests here.</td></tr>')+'</tbody></table></div><p class="muted">Mail server acceptance applies to the RSVP email address. Inbox delivery is unverified.</p>';
       break;
     }
     case 'admin/gifts': {
@@ -381,10 +382,12 @@ async function sendWeddingReminders(button){
       }catch{counts.unknown++}
     }
     status.textContent=counts.submitted+' accepted by the mail server · '+counts.failed+' failed · '+counts.skipped+' skipped · '+counts.unknown+' uncertain. Check delivery logs for uncertain results.';
+    const statusCells=document.querySelectorAll('[data-reminder-id]');
+    if(!statusCells.length)return;
     try{
       const guests=await api('admin?include=reminder-status');
       const labels=new Map(guests.map(guest=>[guest.id,guest.reminderStatus]));
-      for(const cell of document.querySelectorAll('[data-reminder-id]')){
+      for(const cell of statusCells){
         if(labels.has(cell.dataset.reminderId))cell.textContent=labels.get(cell.dataset.reminderId);
       }
     }catch{status.textContent+=' Reload this page to refresh individual statuses.'}
