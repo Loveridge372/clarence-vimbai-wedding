@@ -21,18 +21,40 @@ export async function notifyDecision(guest,{env=process.env,createTransport=node
  const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:0;background:#f4f0e6;color:#314535"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f0e6"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#fffdf6;border:1px solid #e4dac0"><tr><td align="center" style="background:#344b37;padding:26px 20px;color:#f4e1a8;font-family:Georgia,serif;font-size:30px">Vimbai <span style="color:#d5b66e">&amp;</span> Clarence<div style="font:11px Arial,sans-serif;letter-spacing:3px;color:#f7f3e9;margin-top:12px">A CELEBRATION OF LOVE</div></td></tr><tr><td><img src="cid:couple@zurielegance.co.za" width="600" alt="Vimbai and Clarence" style="display:block;width:100%;height:auto;border:0"></td></tr><tr><td style="padding:30px 26px;font:16px/1.7 Arial,sans-serif"><div style="font:italic 32px/1.2 Georgia,serif;color:#8c7034;margin:0 0 22px">${approved?'We saved you a seat':'Your RSVP update'}</div><p style="margin:0 0 18px">Hello <strong>${escapeHtml(name)}</strong>,</p>${approved?`<p>Your RSVP has been <strong style="color:#344b37">approved</strong>. We can’t wait to celebrate with you!</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0eddf;border-left:4px solid #c7a357"><tr><td style="padding:18px;font:16px/1.6 Georgia,serif"><strong>${escapeHtml(date)}</strong><br>${escapeHtml(guest.weddingTime||'13:30')} · Harare time</td></tr></table><p>Everything you need for our special day is waiting in your personal guest lounge.</p><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#344b37" style="border-radius:6px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:15px 25px;color:#fffdf6;text-decoration:none;font:bold 16px Arial,sans-serif">Enter the guest lounge &rarr;</a></td></tr></table><p style="font-size:12px;color:#6b705f;margin-top:20px">This invitation link is personal to you. Please keep it private.<br>If the button doesn’t open, <a href="${escapeHtml(link)}" style="color:#536647">open your lounge here</a>.</p>`:`<p>Thank you for responding to our wedding invitation. We are unable to confirm your attendance. We appreciate your understanding and send our warm wishes.</p>`}<p style="margin:26px 0 0">With love,<br><span style="font:italic 24px Georgia,serif;color:#8c7034">Vimbai &amp; Clarence</span></p></td></tr><tr><td align="center" style="padding:18px;background:#344b37;color:#f4e1a8;font:11px Arial,sans-serif;letter-spacing:2px">TOGETHER, FOR A BRIGHTER TOMORROW</td></tr></table></td></tr></table></body></html>`;
  const reminderText=`Hello ${name},
 
-A quick reminder that our wedding is on ${date} at ${guest.weddingTime||'13:30'} (Harare time). We look forward to celebrating with you!
+Our wedding is almost here, and we’re so glad you’ll be celebrating with us!
+
+${date}
+Guest arrival at 12:30 (Harare time)
 
 Find the venue, directions and programme in your private guest lounge:
 ${link}
 
 With love,
 Vimbai & Clarence`;
+ const reminderHtml=reminder?`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wedding reminder · Vimbai &amp; Clarence</title></head>
+<body style="margin:0;background:#faf8f3;color:#292d29;font-family:Arial,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf8f3">
+<tr><td align="center" style="padding:24px 14px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#fff;border:1px solid #e7dfce;border-top:4px solid #a17d43">
+<tr><td style="padding:28px 26px 30px;font-size:16px;line-height:1.55">
+<p style="color:#785a2e;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px">Wedding reminder</p>
+<h1 style="color:#344b37;font:normal 34px/1.16 Georgia,serif;margin:0 0 22px">Vimbai &amp; Clarence</h1>
+<p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>
+<p style="margin:0 0 19px">Our wedding is almost here, and we’re so glad you’ll be celebrating with us!</p>
+<p style="background:#f6f3eb;padding:13px 15px;margin:0 0 18px"><strong style="color:#344b37">${escapeHtml(date)}</strong><br>Guest arrival at <strong style="color:#785a2e">12:30 (Harare time)</strong></p>
+<p style="margin:0 0 9px">You’ll find the venue, directions and programme in your private guest lounge.</p>
+<p style="margin:0 0 22px"><a href="${escapeHtml(link)}" style="color:#344b37;font-weight:bold;text-decoration:underline">Open your guest lounge &rarr;</a></p>
+<p style="margin:0">With love,<br><strong style="color:#344b37">Vimbai &amp; Clarence</strong></p>
+</td></tr></table>
+</td></tr></table>
+</body></html>`:undefined;
  const port=Number(env.SMTP_PORT);
  if(![465,587].includes(port)||!validEmail(env.SMTP_USER)||!validEmail(env.EMAIL_FROM))return {status:'not_configured',detail:'Check SMTP port, username and sender address.'};
  const transport=createTransport({host:env.SMTP_HOST,port,secure:port===465,requireTLS:true,auth:{user:env.SMTP_USER,pass:env.SMTP_PASSWORD},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,logger:false,debug:false,disableFileAccess:true,disableUrlAccess:true});
  try{
- const result=await transport.sendMail({from:{name:'Vimbai & Clarence',address:env.EMAIL_FROM},to:guest.email,subject:reminder?'Wedding reminder — Vimbai & Clarence':guest.status==='approved'?'Your RSVP is approved — Vimbai & Clarence':'Your RSVP update — Vimbai & Clarence',text:reminder?reminderText:text,...(reminder?{}:{html,attachments:[{filename:'vimbai-and-clarence.jpg',content:couplePhoto,contentType:'image/jpeg',cid:'couple@zurielegance.co.za',contentDisposition:'inline'}]}),...(env.EMAIL_REPLY_TO?{replyTo:env.EMAIL_REPLY_TO}:{}),messageId:'<'+(reminder?'reminder-':'rsvp-')+guest.emailNotification.attemptId+'@'+env.EMAIL_FROM.split('@')[1]+'>'});
+ const result=await transport.sendMail({from:{name:'Vimbai & Clarence',address:env.EMAIL_FROM},to:guest.email,subject:reminder?'Wedding reminder — Vimbai & Clarence':guest.status==='approved'?'Your RSVP is approved — Vimbai & Clarence':'Your RSVP update — Vimbai & Clarence',text:reminder?reminderText:text,...(reminder?{html:reminderHtml}:{html,attachments:[{filename:'vimbai-and-clarence.jpg',content:couplePhoto,contentType:'image/jpeg',cid:'couple@zurielegance.co.za',contentDisposition:'inline'}]}),...(env.EMAIL_REPLY_TO?{replyTo:env.EMAIL_REPLY_TO}:{}),messageId:'<'+(reminder?'reminder-':'rsvp-')+guest.emailNotification.attemptId+'@'+env.EMAIL_FROM.split('@')[1]+'>'});
  if(!result.accepted?.length)return {status:'failed',detail:'Mail server did not accept the recipient.'};
  return {status:'submitted',sid:result.messageId,detail:'Accepted by the mail server; inbox delivery is not confirmed.'};
  }catch(error){
