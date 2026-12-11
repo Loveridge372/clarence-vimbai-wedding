@@ -1,3 +1,4 @@
+const permitsReminder=guest=>guest.reminderConsent===true||guest.reminderConsent===undefined;
 const reminderKey=async (date,email)=>{
    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase()));
    return 'reminder/'+date+'/'+Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -55,7 +56,7 @@ if(p==='/api/reminder-preference'){
      guest.reminderConsent=enabled;
      await put('rsvp/'+id,guest);
    }
-   return json({enabled:guest.reminderConsent===true});
+   return json({enabled:permitsReminder(guest)});
  };
  return req.method==='POST'&&env.WITH_RSVP_LOCK?env.WITH_RSVP_LOCK(id,update):update();
 }
@@ -63,7 +64,7 @@ if(p==='/api/wedding-reminders'){
  if(!admin)return json({error:'Please sign in'},401);
  if(!env.EMAIL_STATUS?.enabled||!env.EMAIL_REMIND||!env.WITH_RSVP_LOCK)return json({error:'Wedding email sending is not configured.'},503);
  const config={...defaults,...await get('settings')};
- const eligible=guest=>guest?.status==='approved'&&guest.attending!=='no'&&guest.reminderConsent===true&&validReminderEmail(guest.email);
+ const eligible=guest=>guest?.status==='approved'&&guest.attending!=='no'&&permitsReminder(guest)&&validReminderEmail(guest.email);
  const canSend=reservation=>!reservation||['failed','not_configured'].includes(reservation.status);
  if(req.method==='GET'){
    const guests=(await Promise.all((await list('rsvp/')).map(o=>get(o.key)))).filter(Boolean);
@@ -117,7 +118,7 @@ return json(await Promise.all(guests.filter(guest=>guest.status==='approved').ma
  if(!validReminderEmail(guest.email))return {...guest,reminderStatus:'No valid email'};
  const record=await get(await reminderKey(date,guest.email));
  const labels={submitted:'Accepted by mail server',failed:'Failed',not_configured:'Email not configured',unknown:'Delivery uncertain',sending:'In progress or interrupted'};
- const reminderStatus=labels[record?.status]??(guest.reminderConsent===true?'Not sent yet':'Not opted in');
+ const reminderStatus=labels[record?.status]??(permitsReminder(guest)?'Not sent yet':'Not opted in');
  return {...guest,reminderStatus};
 })));
 }
@@ -278,7 +279,7 @@ async function dashboard(){
   if(previousAdminRoute!==route)dashboardSearch='';
   previousAdminRoute=route;
   let body, settingsData;
-  const reminderControls='<div class="notice"><button onclick="sendWeddingReminders(this)">Send wedding reminders</button><p role="status" id="reminder-result">Only approved guests who opted in to reminders are eligible.</p></div>';
+  const reminderControls='<div class="notice"><button onclick="sendWeddingReminders(this)">Send wedding reminders</button><p role="status" id="reminder-result">Sends to approved attendees with an email address who have not turned off reminders.</p></div>';
   switch(route){
     case 'admin/pending':
     case 'admin/reviewed': {
@@ -371,7 +372,7 @@ async function sendWeddingReminders(button){
   try{
     const {ids}=await api('wedding-reminders');
     if(!ids.length){status.textContent='There are no eligible guests awaiting a reminder.';return}
-    if(!confirm('Send the wedding reminder to '+ids.length+' opted-in email address(es)? Keep this page open until sending finishes.'))return;
+    if(!confirm('Send the wedding reminder to '+ids.length+' eligible email address(es)? Keep this page open until sending finishes.'))return;
     const counts={submitted:0,failed:0,unknown:0,skipped:0};
     for(const [index,id] of ids.entries()){
       status.textContent='Sending reminder '+(index+1)+' of '+ids.length+'…';

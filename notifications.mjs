@@ -8,7 +8,7 @@ export function messagingStatus(env=process.env){
 }
 export async function notifyDecision(guest,{env=process.env,createTransport=nodemailer.createTransport,reminder=false}={}){
  if(!validEmail(guest.email))return {status:'no_email',detail:'This RSVP has no valid email address.'};
- if((reminder?guest.reminderConsent:guest.emailConsent)!==true)return {status:'no_consent',detail:'The guest has not opted in to email RSVP updates.'};
+ if(reminder?guest.reminderConsent!==true&&guest.reminderConsent!==undefined:guest.emailConsent!==true)return {status:'no_consent',detail:reminder?'The guest has turned off wedding reminders.':'The guest has not opted in to email RSVP updates.'};
  if(!['approved','declined'].includes(guest.status))return {status:'failed',detail:'Invalid RSVP decision.'};
  if(!messagingStatus(env).enabled)return {status:'not_configured',detail:'Email sending is not connected. The RSVP decision is saved.'};
  let origin;try{const u=new URL(env.PUBLIC_SITE_URL);if(u.protocol!=='https:')throw Error();origin=u.origin}catch{return {status:'not_configured',detail:'PUBLIC_SITE_URL must be the HTTPS wedding website address.'}}
